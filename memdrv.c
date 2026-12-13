@@ -1,5 +1,4 @@
 #include <windows.h>
-#include <string.h>
 
 #define IOCTL_MEM_PING       CTL_CODE(FILE_DEVICE_UNKNOWN, 0x801, METHOD_BUFFERED, FILE_ANY_ACCESS)
 #define IOCTL_MEM_MAP_PHYS   CTL_CODE(FILE_DEVICE_UNKNOWN, 0x802, METHOD_BUFFERED, FILE_ANY_ACCESS)
@@ -40,6 +39,14 @@ typedef struct {
 typedef void (*PFN_LINUX_ENTRY)(DWORD r0, DWORD r1, DWORD r2);
 
 extern DWORD SetKMode(DWORD fMode);
+
+static void CopyBytes(BYTE *dst, const BYTE *src, DWORD count) {
+    DWORD i;
+    if (!dst || !src) return;
+    for (i = 0; i < count; i++) {
+        dst[i] = src[i];
+    }
+}
 
 BOOL WINAPI DllMain(HANDLE hinstDLL, DWORD dwReason, LPVOID lpvReserved) {
     if (dwReason == DLL_PROCESS_ATTACH) {
@@ -183,7 +190,7 @@ BOOL MEM_IOControl(
                 return FALSE;
             }
 
-            memcpy(pVirt, req->data, req->size);
+            CopyBytes((BYTE *)pVirt, req->data, req->size);
             VirtualFree((PVOID)((DWORD)pVirt & ~0xFFF), 0, MEM_RELEASE);
 
             if (pdwActualOut) {
