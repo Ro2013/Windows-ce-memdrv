@@ -1,4 +1,5 @@
 #include <windows.h>
+#include <string.h>
 
 #define IOCTL_MEM_PING       CTL_CODE(FILE_DEVICE_UNKNOWN, 0x801, METHOD_BUFFERED, FILE_ANY_ACCESS)
 #define IOCTL_MEM_MAP_PHYS   CTL_CODE(FILE_DEVICE_UNKNOWN, 0x802, METHOD_BUFFERED, FILE_ANY_ACCESS)
@@ -38,7 +39,6 @@ typedef struct {
 
 typedef void (*PFN_LINUX_ENTRY)(DWORD r0, DWORD r1, DWORD r2);
 
-/* 若工具鏈標頭檔未宣告 SetKMode，保留弱型別呼叫介面 */
 extern DWORD SetKMode(DWORD fMode);
 
 BOOL WINAPI DllMain(HANDLE hinstDLL, DWORD dwReason, LPVOID lpvReserved) {
@@ -208,7 +208,6 @@ BOOL MEM_IOControl(
                 return FALSE;
             }
 
-            /* 嘗試切入核心模式後直接跳轉至映射位址 */
             SetKMode(1);
             pEntry = (PFN_LINUX_ENTRY)pVirt;
             pEntry(req->r0Arg, req->r1ArchId, req->r2AtargsOrDtb);
