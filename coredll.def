@@ -1,8 +1,12 @@
 LIBRARY COREDLL
 
 EXPORTS
-    DisableThreadLibraryCalls
-    SetLastError
-    VirtualAlloc
-    VirtualCopy
-    VirtualFree
+    RegCreateKeyExW
+    RegSetValueExW
+    RegCloseKey
+    ActivateDeviceEx
+    DeactivateDevice
+    CreateFileW
+    DeviceIoControl
+    CloseHandle
+    MessageBoxW
