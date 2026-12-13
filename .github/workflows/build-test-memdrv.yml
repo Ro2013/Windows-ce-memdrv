@@ -45,7 +45,7 @@ jobs:
 
       - name: Link test_memdrv.exe
         run: |
-          lld-link /nologo /subsystem:windowsce /machine:arm /entry:WinMain \
+          lld-link /nologo /subsystem:windows /machine:arm /entry:WinMain \
             build/test_memdrv.obj \
             build/coredll.lib \
             /out:build/test_memdrv.exe
