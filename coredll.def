@@ -14,3 +14,5 @@ EXPORTS
     VirtualCopy
     VirtualFree
     SetKMode
+    DisableThreadLibraryCalls
+    SetLastError
