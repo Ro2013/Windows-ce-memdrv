@@ -35,12 +35,12 @@ jobs:
       - name: Build coredll import library
         run: |
           mkdir -p build
-          lld-link /nologo /lib /machine:arm /def:coredll.def /out:build/coredll.lib
+          lld-link /lib /nologo /machine:arm /def:coredll.def /out:build/coredll.lib
           ls -lh build/coredll.lib
 
       - name: Compile memdrv.c to ARM object
         run: |
-          clang --target=armv7-windows-gnu -O2 -Wall -c memdrv.c \
+          clang --target=armv7-windows-gnu -fshort-wchar -O2 -Wall -c memdrv.c \
             -I./wince_inc \
             -o build/memdrv.obj
           file build/memdrv.obj || true
