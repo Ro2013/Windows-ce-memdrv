@@ -15,10 +15,12 @@
 
 #define MB_OK              0x00000000
 #define MB_ICONINFORMATION 0x00000040
-#define MB_ICONERROR       0x00000010
+#define MB_ICONERROR       
 
-typedef struct _HANDLE *HKEY;
-typedef long LONG;
+typedef void *HWND;
+typedef void *HINSTANCE;
+typedef unsigned int UINT;
+typedef long LONG_PTR;
 
 typedef struct {
     DWORD physAddr;
