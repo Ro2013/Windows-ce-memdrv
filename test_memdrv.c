@@ -3,24 +3,26 @@
 #define IOCTL_MEM_PING     CTL_CODE(FILE_DEVICE_UNKNOWN, 0x801, METHOD_BUFFERED, FILE_ANY_ACCESS)
 #define IOCTL_MEM_MAP_PHYS CTL_CODE(FILE_DEVICE_UNKNOWN, 0x802, METHOD_BUFFERED, FILE_ANY_ACCESS)
 
+typedef void *HWND;
+typedef void *HINSTANCE;
+typedef void *HKEY;
+typedef unsigned int UINT;
+typedef long LONG;
+typedef long LONG_PTR;
+
 #define HKEY_LOCAL_MACHINE ((HKEY)0x80000002)
 #define REG_SZ             1
 #define REG_DWORD          4
 #define ERROR_SUCCESS      0
 
-#define GENERIC_READ    0x80000000
-#define GENERIC_WRITE   0x40000000
-#define OPEN_EXISTING   3
+#define GENERIC_READ         0x80000000
+#define GENERIC_WRITE        0x40000000
+#define OPEN_EXISTING        3
 #define INVALID_HANDLE_VALUE ((HANDLE)(LONG_PTR)-1)
 
-#define MB_OK              0x00000000
-#define MB_ICONINFORMATION 0x00000040
-#define MB_ICONERROR       
-
-typedef void *HWND;
-typedef void *HINSTANCE;
-typedef unsigned int UINT;
-typedef long LONG_PTR;
+#define MB_OK_FLAG           0x00000000U
+#define MB_ICONINFO_FLAG     0x00000040U
+#define MB_ICONERR_FLAG      0x00000010U
 
 typedef struct {
     DWORD physAddr;
@@ -105,12 +107,8 @@ static DWORD WcharLen(const wchar_t *s) {
 }
 
 static void ShowResult(const wchar_t *msg, BOOL ok) {
-    MessageBoxW(
-        NULL,
-        msg,
-        L"MEM1 Test",
-        ok ? (MB_OK | MB_ICONINFORMATION) : (MB_OK | MB_ICONERROR)
-    );
+    UINT typeFlags = ok ? (MB_OK_FLAG | MB_ICONINFO_FLAG) : (MB_OK_FLAG | MB_ICONERR_FLAG);
+    MessageBoxW(NULL, msg, L"MEM1 Test", typeFlags);
 }
 
 int WINAPI WinMain(
@@ -178,7 +176,6 @@ int WINAPI WinMain(
         ShowResult(L"Step 4 Fail: IOCTL_MEM_PING mismatch", FALSE);
         exitCode = 4;
     } else {
-        /* 測試映射 4KB 區段（先用 0x00000000 測試通路，確認不當機再換目標實體位址） */
         MEM_MAP_REQ req;
         MEM_MAP_RES res;
         req.physAddr = 0x00000000;
