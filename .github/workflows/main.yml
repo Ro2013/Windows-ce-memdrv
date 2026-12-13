@@ -1,4 +1,4 @@
-name: Build WinCE 6.0 ARM memdrv.dll
+name: Build WinCE 6.0 ARMv6 memdrv.dll
 
 on:
   workflow_dispatch:
@@ -9,10 +9,10 @@ on:
       - "memdrv.def"
       - "coredll.def"
       - "wince_inc/**"
-      - ".github/workflows/build-memdrv.yml"
+      - ".github/workflows/main.yml"
 
 jobs:
-  build-wince-arm-dll:
+  build-wince-armv6-dll:
     runs-on: ubuntu-latest
 
     steps:
@@ -34,30 +34,31 @@ jobs:
 
       - name: Build coredll import library
         run: |
-          mkdir -p build
+          mkdir -p build out
           lld-link /lib /nologo /machine:arm /def:coredll.def /out:build/coredll.lib
           ls -lh build/coredll.lib
 
-      - name: Compile memdrv.c to ARM object
+      - name: Compile memdrv.c to ARMv6 object
         run: |
-          clang --target=armv7-windows-gnu -fshort-wchar -O2 -Wall -c memdrv.c \
+          clang --target=armv6-windows-gnu -fshort-wchar -O2 -Wall -c memdrv.c \
             -I./wince_inc \
             -o build/memdrv.obj
           file build/memdrv.obj || true
 
-      - name: Link memdrv.dll
+      - name: Link memdrv.dll (ARMv6)
         run: |
           lld-link /nologo /dll /machine:arm /noentry \
             /def:memdrv.def \
             build/memdrv.obj \
             build/coredll.lib \
-            /out:build/memdrv.dll
-          ls -lh build/memdrv.dll
-          llvm-objdump -p build/memdrv.dll | grep -i -E "export|import|dll name" || true
+            /out:out/memdrv.dll
+          cp out/memdrv.dll out/memdrv-armv6.dll
+          ls -lh out/memdrv.dll out/memdrv-armv6.dll
+          llvm-objdump -p out/memdrv.dll | grep -i -E "export|import|dll name|machine" || true
 
-      - name: Upload memdrv.dll artifact
+      - name: Upload memdrv-armv6.dll artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: memdrv-wince6-arm
-          path: build/memdrv.dll
+          name: memdrv-wince6-armv6
+          path: out/memdrv-armv6.dll
