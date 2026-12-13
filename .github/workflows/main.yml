@@ -1,0 +1,46 @@
+name: Build WinCE 6.0 ARM memdrv.dll
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - "memdrv.c"
+      - "memdrv.def"
+      - "wince_inc/**"
+      - ".github/workflows/build-memdrv.yml"
+
+jobs:
+  build-wince-arm-dll:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify source and export files
+        run: |
+          test -f memdrv.c
+          test -f memdrv.def
+          ls -la memdrv.c memdrv.def
+
+      - name: Install cross-build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lld mingw-w64-tools
+
+      - name: Compile and link memdrv.dll (ARM)
+        run: |
+          mkdir -p build
+          # 注意：標準 Ubuntu 的 arm-linux-gnueabi-gcc 產出的是 ELF，不是 WinCE PE DLL。
+          # 若倉庫內已放入支援 WinCE / PE-COFF ARM 的編譯器與標頭檔/匯入庫，
+          # 請在此替換為對應的編譯與連結指令（例如指定 -I./wince_inc 與 memdrv.def）。
+          echo "請依倉庫內可用的 WinCE 6.0 ARM 工具鏈填入編譯與連結指令"
+          exit 1
+
+      - name: Upload memdrv.dll artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: memdrv-wince6-arm
+          path: build/memdrv.dll
