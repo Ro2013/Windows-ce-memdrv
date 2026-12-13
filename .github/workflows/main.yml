@@ -7,6 +7,7 @@ on:
     paths:
       - "memdrv.c"
       - "memdrv.def"
+      - "coredll.def"
       - "wince_inc/**"
       - ".github/workflows/build-memdrv.yml"
 
@@ -18,25 +19,38 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify source and export files
+      - name: Verify required files
         run: |
           test -f memdrv.c
           test -f memdrv.def
-          ls -la memdrv.c memdrv.def
+          test -f coredll.def
+          test -f wince_inc/windows.h
+          ls -la memdrv.c memdrv.def coredll.def wince_inc/windows.h
 
       - name: Install cross-build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y lld mingw-w64-tools
+          sudo apt-get install -y clang lld mingw-w64-tools
 
-      - name: Compile and link memdrv.dll (ARM)
+      - name: Build coredll import library
         run: |
           mkdir -p build
-          # 注意：標準 Ubuntu 的 arm-linux-gnueabi-gcc 產出的是 ELF，不是 WinCE PE DLL。
-          # 若倉庫內已放入支援 WinCE / PE-COFF ARM 的編譯器與標頭檔/匯入庫，
-          # 請在此替換為對應的編譯與連結指令（例如指定 -I./wince_inc 與 memdrv.def）。
-          echo "請依倉庫內可用的 WinCE 6.0 ARM 工具鏈填入編譯與連結指令"
-          exit 1
+          dlltool -m arm -d coredll.def -l build/libcoredll.a
+
+      - name: Compile memdrv.c to ARM object
+        run: |
+          clang --target=armv7-windows-gnu -O2 -Wall -c memdrv.c \
+            -I./wince_inc \
+            -o build/memdrv.obj
+
+      - name: Link memdrv.dll
+        run: |
+          lld-link /nologo /dll /machine:arm /subsystem:windowsce \
+            /def:memdrv.def \
+            build/memdrv.obj \
+            build/libcoredll.a \
+            /out:build/memdrv.dll
+          ls -lh build/memdrv.dll
 
       - name: Upload memdrv.dll artifact
         if: success()
