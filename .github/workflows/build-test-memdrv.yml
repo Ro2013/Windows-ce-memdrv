@@ -1,0 +1,60 @@
+name: Build WinCE 6.0 ARM test_memdrv.exe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - "test_memdrv.c"
+      - "coredll.def"
+      - "wince_inc/**"
+      - ".github/workflows/build-test-memdrv.yml"
+
+jobs:
+  build-wince-arm-exe:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify required files
+        run: |
+          test -f test_memdrv.c
+          test -f coredll.def
+          test -f wince_inc/windows.h
+          ls -la test_memdrv.c coredll.def wince_inc/windows.h
+
+      - name: Install cross-build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm
+
+      - name: Build coredll import library
+        run: |
+          mkdir -p build
+          lld-link /lib /nologo /machine:arm /def:coredll.def /out:build/coredll.lib
+          ls -lh build/coredll.lib
+
+      - name: Compile test_memdrv.c to ARM object
+        run: |
+          clang --target=armv7-windows-gnu -fshort-wchar -O2 -Wall -c test_memdrv.c \
+            -I./wince_inc \
+            -o build/test_memdrv.obj
+          file build/test_memdrv.obj || true
+
+      - name: Link test_memdrv.exe
+        run: |
+          lld-link /nologo /subsystem:windowsce /machine:arm /entry:WinMain \
+            build/test_memdrv.obj \
+            build/coredll.lib \
+            /out:build/test_memdrv.exe
+          ls -lh build/test_memdrv.exe
+          llvm-objdump -p build/test_memdrv.exe | grep -i -E "import|dll name|subsystem" || true
+
+      - name: Upload test_memdrv.exe artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-memdrv-wince6-arm
+          path: build/test_memdrv.exe
