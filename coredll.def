@@ -1,0 +1,8 @@
+LIBRARY COREDLL
+
+EXPORTS
+    DisableThreadLibraryCalls
+    SetLastError
+    VirtualAlloc
+    VirtualCopy
+    VirtualFree
