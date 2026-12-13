@@ -1,7 +1,9 @@
 #include <windows.h>
 
-#define IOCTL_MEM_PING     CTL_CODE(FILE_DEVICE_UNKNOWN, 0x801, METHOD_BUFFERED, FILE_ANY_ACCESS)
-#define IOCTL_MEM_MAP_PHYS CTL_CODE(FILE_DEVICE_UNKNOWN, 0x802, METHOD_BUFFERED, FILE_ANY_ACCESS)
+#define IOCTL_MEM_PING       CTL_CODE(FILE_DEVICE_UNKNOWN, 0x801, METHOD_BUFFERED, FILE_ANY_ACCESS)
+#define IOCTL_MEM_MAP_PHYS   CTL_CODE(FILE_DEVICE_UNKNOWN, 0x802, METHOD_BUFFERED, FILE_ANY_ACCESS)
+#define IOCTL_MEM_WRITE_PHYS CTL_CODE(FILE_DEVICE_UNKNOWN, 0x803, METHOD_BUFFERED, FILE_ANY_ACCESS)
+#define IOCTL_MEM_JUMP_PHYS  CTL_CODE(FILE_DEVICE_UNKNOWN, 0x804, METHOD_BUFFERED, FILE_ANY_ACCESS)
 
 typedef void *HWND;
 typedef void *HINSTANCE;
@@ -23,17 +25,31 @@ typedef long LONG_PTR;
 #define MB_OK_FLAG           0x00000000U
 #define MB_ICONINFO_FLAG     0x00000040U
 #define MB_ICONERR_FLAG      0x00000010U
+#define MB_YESNO_FLAG        0x00000004U
+#define IDYES_VAL            6
 
 typedef struct {
     DWORD physAddr;
     DWORD size;
-    DWORD flags;
 } MEM_MAP_REQ;
 
 typedef struct {
     PVOID virtAddr;
     DWORD mappedSize;
-} MEM_MAP_RES;
+} MEM_MAP_RESP;
+
+typedef struct {
+    DWORD physAddr;
+    DWORD size;
+    BYTE  data[256];
+} MEM_WRITE_REQ;
+
+typedef struct {
+    DWORD targetPhysAddr;
+    DWORD r0Arg;
+    DWORD r1ArchId;
+    DWORD r2AtargsOrDtb;
+} MEM_JUMP_REQ;
 
 LONG WINAPI RegCreateKeyExW(
     HKEY hKey,
@@ -108,7 +124,7 @@ static DWORD WcharLen(const wchar_t *s) {
 
 static void ShowResult(const wchar_t *msg, BOOL ok) {
     UINT typeFlags = ok ? (MB_OK_FLAG | MB_ICONINFO_FLAG) : (MB_OK_FLAG | MB_ICONERR_FLAG);
-    MessageBoxW(NULL, msg, L"MEM1 Test", typeFlags);
+    MessageBoxW(NULL, msg, L"MEM1 Driver", typeFlags);
 }
 
 int WINAPI WinMain(
@@ -117,7 +133,6 @@ int WINAPI WinMain(
     LPCTSTR lpCmdLine,
     int nShowCmd
 ) {
-    /* 若 R5800 上 SD 卡掛載名稱不同，可改為 \Storage Card\haret\memdrv.dll */
     const wchar_t *regPath = L"Drivers\\Active\\95";
     const wchar_t *dllPath = L"\\SDMMC\\haret\\memdrv.dll";
     const wchar_t *prefix  = L"MEM";
@@ -130,7 +145,7 @@ int WINAPI WinMain(
     DWORD pingReply = 0;
     DWORD bytesOut = 0;
     BOOL ok = FALSE;
-    int exitCode = 1;
+    int askJump;
 
     (void)hInstance;
     (void)hPrevInstance;
@@ -150,7 +165,7 @@ int WINAPI WinMain(
 
     hDev = ActivateDeviceEx(regPath, NULL, 0, NULL);
     if (!hDev) {
-        ShowResult(L"Step 2 Fail: ActivateDeviceEx\r\nCheck DLL path in SD card.", FALSE);
+        ShowResult(L"Step 2 Fail: ActivateDeviceEx\r\nCheck \\SDMMC\\haret\\memdrv.dll", FALSE);
         return 2;
     }
 
@@ -173,38 +188,69 @@ int WINAPI WinMain(
     );
 
     if (!ok || bytesOut != sizeof(DWORD) || pingReply != 0x57434536) {
-        ShowResult(L"Step 4 Fail: IOCTL_MEM_PING mismatch", FALSE);
-        exitCode = 4;
-    } else {
-        MEM_MAP_REQ req;
-        MEM_MAP_RES res;
-        req.physAddr = 0x00000000;
-        req.size = 0x1000;
-        req.flags = 0;
-        res.virtAddr = NULL;
-        res.mappedSize = 0;
+        ShowResult(L"Step 4 Fail: IOCTL_MEM_PING", FALSE);
+        CloseHandle(hFile);
+        DeactivateDevice(hDev);
+        return 4;
+    }
+
+    {
+        MEM_MAP_REQ mapReq;
+        MEM_MAP_RESP mapResp;
+        mapReq.physAddr = 0x00000000;
+        mapReq.size = 0x1000;
+        mapResp.virtAddr = NULL;
+        mapResp.mappedSize = 0;
 
         ok = DeviceIoControl(
             hFile,
             IOCTL_MEM_MAP_PHYS,
-            &req,
-            sizeof(req),
-            &res,
-            sizeof(res),
+            &mapReq,
+            sizeof(mapReq),
+            &mapResp,
+            sizeof(mapResp),
             &bytesOut,
             NULL
         );
 
-        if (ok && res.virtAddr != NULL) {
-            ShowResult(L"PING OK (0x57434536) & MAP_PHYS OK!", TRUE);
-            exitCode = 0;
-        } else {
-            ShowResult(L"PING OK (0x57434536), but MAP_PHYS failed", FALSE);
-            exitCode = 5;
+        if (!ok || !mapResp.virtAddr) {
+            ShowResult(L"PING OK, but MAP_PHYS failed", FALSE);
+            CloseHandle(hFile);
+            DeactivateDevice(hDev);
+            return 5;
         }
+    }
+
+    askJump = MessageBoxW(
+        NULL,
+        L"PING & MAP_PHYS OK.\r\nAttempt JUMP_PHYS test? (May freeze -> press Reset)",
+        L"MEM1 Jump Test",
+        MB_YESNO_FLAG | MB_ICONINFO_FLAG
+    );
+
+    if (askJump == IDYES_VAL) {
+        MEM_JUMP_REQ jumpReq;
+        jumpReq.targetPhysAddr = 0x00000000;
+        jumpReq.r0Arg = 0;
+        jumpReq.r1ArchId = 0;
+        jumpReq.r2AtargsOrDtb = 0;
+
+        DeviceIoControl(
+            hFile,
+            IOCTL_MEM_JUMP_PHYS,
+            &jumpReq,
+            sizeof(jumpReq),
+            NULL,
+            0,
+            &bytesOut,
+            NULL
+        );
+        ShowResult(L"JUMP_PHYS returned without jumping", FALSE);
+    } else {
+        ShowResult(L"PING & MAP_PHYS OK (Jump skipped)", TRUE);
     }
 
     CloseHandle(hFile);
     DeactivateDevice(hDev);
-    return exitCode;
+    return 0;
 }
