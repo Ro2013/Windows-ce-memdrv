@@ -1,0 +1,8 @@
+LIBRARY MEMDRV
+
+EXPORTS
+    MEM_Init
+    MEM_Deinit
+    MEM_Open
+    MEM_Close
+    MEM_IOControl
