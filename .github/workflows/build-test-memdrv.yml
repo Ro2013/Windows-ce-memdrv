@@ -1,4 +1,4 @@
-name: Build WinCE 6.0 ARM test_memdrv.exe
+name: Build WinCE 6.0 ARMv6 test_memdrv.exe
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ on:
       - ".github/workflows/build-test-memdrv.yml"
 
 jobs:
-  build-wince-arm-exe:
+  build-wince-armv6-exe:
     runs-on: ubuntu-latest
 
     steps:
@@ -32,18 +32,18 @@ jobs:
 
       - name: Build coredll import library
         run: |
-          mkdir -p build
+          mkdir -p build out
           lld-link /lib /nologo /machine:arm /def:coredll.def /out:build/coredll.lib
           ls -lh build/coredll.lib
 
-      - name: Compile test_memdrv.c to ARM object
+      - name: Compile test_memdrv.c to ARMv6 object
         run: |
-          clang --target=armv7-windows-gnu -fshort-wchar -O2 -Wall -c test_memdrv.c \
+          clang --target=armv6-windows-gnu -fshort-wchar -O2 -Wall -c test_memdrv.c \
             -I./wince_inc \
             -o build/test_memdrv.obj
           file build/test_memdrv.obj || true
 
-      - name: Link test_memdrv.exe
+      - name: Link test_memdrv.exe (ARMv6)
         run: |
           lld-link /nologo /subsystem:windows /machine:arm /entry:WinMain \
             build/test_memdrv.obj \
@@ -51,7 +51,7 @@ jobs:
             /out:build/test_memdrv.exe
           ls -lh build/test_memdrv.exe
 
-      - name: Patch PE header for WinCE 6.0
+      - name: Patch PE header for WinCE 6.0 (ARMv6)
         run: |
           python3 - <<'EOF'
           import struct
@@ -78,10 +78,10 @@ jobs:
           # +48: MajorSubsystemVersion (uint16)
           # +50: MinorSubsystemVersion (uint16)
           # +64: CheckSum (uint32)
-          # +68: Subsystem (uint16) -> 2 = IMAGE_SUBSYSTEM_WINDOWS_GUI
+          # +68: Subsystem (uint16) -> 9 = IMAGE_SUBSYSTEM_WINDOWS_CE_GUI
           struct.pack_into("<HH", data, opt_off + 40, 6, 0)
           struct.pack_into("<HH", data, opt_off + 48, 6, 0)
-          struct.pack_into("<H",  data, opt_off + 68, 2)
+          struct.pack_into("<H",  data, opt_off + 68, 9)
 
           # Recompute standard PE 32-bit checksum (checksum field at opt_off + 64 zeroed during sum)
           csum_off = opt_off + 64
@@ -100,13 +100,17 @@ jobs:
           with open(path, "wb") as f:
               f.write(data)
 
-          print(f"Patched {path}: OS=6.0, SubsystemVersion=6.0, Subsystem=2, CheckSum=0x{pe_checksum:08X}")
+          cp_out = "out/test_memdrv-armv6.exe"
+          with open(cp_out, "wb") as f:
+              f.write(data)
+
+          print(f"Patched {path}: OS=6.0, SubsystemVersion=6.0, Subsystem=9, CheckSum=0x{pe_checksum:08X}")
           EOF
           llvm-objdump -p build/test_memdrv.exe | grep -i -E "import|dll name|subsystem|operating system" || true
 
-      - name: Upload test_memdrv.exe artifact
+      - name: Upload test_memdrv-armv6.exe artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: test-memdrv-wince6-arm
-          path: build/test_memdrv.exe
+          name: test-memdrv-wince6-armv6
+          path: out/test_memdrv-armv6.exe
