@@ -10,3 +10,7 @@ EXPORTS
     DeviceIoControl
     CloseHandle
     MessageBoxW
+    VirtualAlloc
+    VirtualCopy
+    VirtualFree
+    SetKMode
