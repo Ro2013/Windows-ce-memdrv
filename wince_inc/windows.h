@@ -2,9 +2,15 @@
 #define _WINCE_MINIMAL_WINDOWS_H_
 
 #include <stdint.h>
+#include <stddef.h>
 
 #ifdef __cplusplus
 extern "C" {
+#endif
+
+#if !defined(__cplusplus) && !defined(_WCHAR_T_DEFINED) && !defined(_WCHAR_T)
+typedef uint16_t wchar_t;
+#define _WCHAR_T_DEFINED 1
 #endif
 
 #ifndef WINAPI
